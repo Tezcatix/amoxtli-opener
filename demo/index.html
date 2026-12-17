@@ -19,6 +19,8 @@
   .stat b{font-size:16px}
   .cta{padding:12px 22px;border:0;border-radius:999px;background:#8b7bff;color:#fff;font-weight:600;cursor:pointer}
   .cta:disabled{opacity:.4;cursor:default}
+  .cta-row{display:flex;gap:10px;flex-wrap:wrap}
+  .cta--alt{background:none;border:1px solid #8b7bff;color:#cfc8ff}
   .ghost{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:none;color:#fff;cursor:pointer}
   .empty{padding:28px;border-radius:14px;border:1px dashed rgba(255,255,255,.2);text-align:center;opacity:.8;font-size:14px}
   #collection{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
@@ -47,7 +49,10 @@
     <span class="stat"><b id="packsLeft">0</b> sobres sin abrir</span>
     <span class="stat"><b id="cardsOwned">0</b> cartas en tu colección</span>
   </div>
-  <button class="cta" id="openPacks">Abrir sobres</button>
+  <div class="cta-row">
+    <button class="cta" id="openPacks">Abrir sobres</button>
+    <button class="cta cta--alt" id="openOne">Abrir 1 sobre</button>
+  </div>
   <div class="empty" id="noPacks" hidden>No te quedan sobres sin abrir. Vuelve pronto o restablece la demo.</div>
 
   <h2>Tu colección</h2>
@@ -176,6 +181,7 @@
     $('packsLeft').textContent = String(left);
     $('cardsOwned').textContent = String(cards.length);
     $('openPacks').disabled = left === 0;
+    $('openOne').disabled = left === 0;
     $('noPacks').hidden = left !== 0;
     $('noCards').hidden = cards.length !== 0;
     $('collection').replaceChildren(...cards.map((c) => {
@@ -193,11 +199,13 @@
 
   let opener;
   let running = false;
+  /** Cuántos sobres se ofrecen: null usa el selector de debug (5 por defecto); 1 = sin selección. */
+  let packLimit = null;
   async function run() {
     if (running) { return; }
     running = true;
     opener?.destroy();
-    const available = unopened().slice(0, Number($('count').value));
+    const available = unopened().slice(0, packLimit ?? Number($('count').value));
     if (available.length === 0) { running = false; renderHome(); log('No quedan sobres sin abrir.'); return; }
     $('overlay').hidden = false;
     document.body.style.overflow = 'hidden';
@@ -206,8 +214,8 @@
     const remaining = unopened().length - 1;
     opener = createPackOpener({
       mount: $('mount'),
-      // Con varios sobres se muestran todos y la persona elige; con uno se abre directo.
-      ...(available.length > 1
+      // Con varios sobres se muestran todos y la persona elige. Con uno y el carrusel 3D, sale de la caja y pasa solo al rasgado; con el estante 2D se abre directo.
+      ...(available.length > 1 || $('select3d').value === '3d'
         ? { three: $('select3d').value === '3d' ? THREE : undefined, packs: available.map((p) => ({ code: p.code, id: p.code, caption: p.label, accent: p.accent, badge: /holo/i.test(p.label) ? 'Holo' : undefined })) }
         : { code: available[0].code, pack: { ...preset.pack, id: available[0].code, accent: available[0].accent } }),
       redeem: async (c, ctx) => {
@@ -243,9 +251,11 @@
     renderHome();
   }
 
-  $('openPacks').onclick = run;
+  $('openPacks').onclick = () => { packLimit = null; run(); };
+  $('openOne').onclick = () => { packLimit = 1; run(); };
+  $('count').onchange = () => { packLimit = null; if (!$('overlay').hidden) { running = false; run(); } };
   $('reset').onclick = () => { fakeServer.reset(); collection.reset(); renderHome(); log('Demo restablecida'); };
-  ['count', 'select3d', 'tear', 'reveal', 'profile', 'colors', 'mute', 'flaky'].forEach((id) => { $(id).onchange = () => { if (!$('overlay').hidden) { running = false; run(); } }; });
+  ['select3d', 'tear', 'reveal', 'profile', 'colors', 'mute', 'flaky'].forEach((id) => { $(id).onchange = () => { if (!$('overlay').hidden) { running = false; run(); } }; });
   fakeServer.load().then(() => { renderHome(); log('build: ' + (FEATURES ? FEATURES.join(' · ') : 'ANTIGUO: ejecuta npm run build y recarga con Ctrl+F5')); }).catch((e) => log('No se pudo cargar data/packs.json: ' + e.message));
 </script>
 </body>

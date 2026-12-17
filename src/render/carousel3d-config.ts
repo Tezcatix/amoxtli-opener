@@ -108,3 +108,13 @@ export const REFLECT_FX = 0.55;
 
 /** Cuántos tramos (de izquierda a derecha) tiene el borde rasgado; el rasgado los va dejando ver de a uno. */
 export const TEAR_EDGE_STEPS = 64;
+
+// Entrada con un solo sobre (con caja): no se reparte ni se elige; sube vertical por la boca dando una vuelta, se asienta al frente y la caja
+// se cierra y se desliza a su lugar al costado (en vez de hundirse y caer de nuevo).
+export const SOLO_LAUNCH = 1.3;
+export const SOLO_FLIGHT = 1.9;
+/** Cuánto sube (unidades de escena) el sobre por encima de la caja antes de acercarse a la cámara. */
+export const SOLO_RISE_Y = 2.3;
+/** Fracción del vuelo en que el sobre ya salió de la caja y esta empieza a irse a un lado. */
+export const SOLO_BOX_LEAVES = 0.55;
+export const SOLO_SLIDE = 1;

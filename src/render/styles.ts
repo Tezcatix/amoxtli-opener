@@ -29,7 +29,7 @@ background:var(--ao-bg);color:var(--ao-fg);overflow:hidden;touch-action:none;use
 .ao-pack__trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .ao-pack__trail polyline{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px var(--ao-accent))}
 @keyframes ao-pack-pop{to{transform:translateY(6%) scale(var(--ao-from-s,.94))}}
-.ao-pack--behind{position:absolute;filter:brightness(.72);transition:filter .9s ease;z-index:0}
+.ao-pack--behind{position:absolute;filter:brightness(.72);transition:filter .9s ease,top .6s cubic-bezier(.3,.8,.3,1);z-index:0}
 .ao-pack--drop,.ao-carousel--drop{animation:ao-pack-drop var(--ao-drop,.9s) ease-in forwards}
 @keyframes ao-pack-drop{to{transform:translateY(60px) rotate(5deg) scale(.9);opacity:0}}
 .ao-carousel--behind{pointer-events:none;filter:brightness(.72);transition:filter .9s ease}
@@ -165,7 +165,7 @@ box-shadow:0 14px 28px rgba(0,0,0,.45);animation:ao-float 4.2s ease-in-out calc(
 
 /* Sobre al rasgar: entrada, flotación, brillo y destello */
 .ao-pack{animation:ao-pack-in .6s cubic-bezier(.2,.9,.25,1.1) both}
-.ao-pack::before{content:"";position:absolute;inset:-14%;border-radius:50%;background:radial-gradient(closest-side,var(--ao-accent),transparent 70%);opacity:.28;filter:blur(18px);pointer-events:none;z-index:-1}
+.ao-pack::before{content:"";position:absolute;inset:-14%;border-radius:50%;background:radial-gradient(closest-side,var(--ao-accent),transparent 70%);opacity:.5;filter:blur(20px);pointer-events:none;z-index:-1}
 .ao-pack::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.28) 50%,transparent 60%);background-size:260% 100%;background-position:150% 0;animation:ao-gloss 3.4s ease-in-out 1s infinite}
 .ao-root:not([data-ao-profile=low]) .ao-pack:not(.ao-pack--torn){animation:ao-pack-in .6s cubic-bezier(.2,.9,.25,1.1) both,ao-float 4s ease-in-out .7s infinite}
 .ao-pack--torn::after,.ao-pack--torn::before{display:none}

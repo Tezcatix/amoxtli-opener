@@ -40,6 +40,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 - **Exports:** `resolveTier` ahora acompañado de `hitFromOf`, además de `extractPalette`, `paletteFromPixels`, `composePackArt`, `resolvePackTexture`, `PACK_TEMPLATE` y `coverRect`.
 - **Documentación:** `README.md` y siete documentos en `docs/` (guía, experiencia, personalización, referencia, arquitectura, desarrollo y este ejemplo de integración), más este historial.
 
+- **Sobres 3D «colgando de un hilo»:** además del vaivén vertical, los sobres del carrusel (y el elegido mientras espera el rasgado) se mecen como un péndulo con el pivote arriba: se inclinan hacia el frente y hacia atrás, su centro se desplaza en Z y cabecean un poco de lado, cada uno con su propio ritmo. Se enciende poco a poco al terminar la entrada, se calma al empezar a rasgar y no aplica con movimiento reducido. La caja que queda a un lado tiene además un brillo suave que respira (más fuerte al pasar el puntero).
+
 ### Cambiado
 - **Móvil:** los sobres se ven un 15 % más chicos, las cartas se ajustan al ancho del sobre, y en la selección no hay corte por deslizamiento (solo mantener presionado).
 - **Tiempos más largos** en la salida de las cartas, la pausa tras la última carta, el giro de cada carta y la caída del sobre vacío, para disfrutar los efectos.
@@ -51,6 +53,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 - Una carta rara se veía boca abajo por usar `filter` sobre un elemento 3D (aplana el giro); el brillo ahora es `box-shadow`.
 - El abanico se descuadraba en móvil porque las posiciones de las cartas ya vistas usaban un ancho fijo de 240 px.
 - Los botones del abanico y del resumen quedaban tapados por el sobre 3D que se queda detrás.
+- Con un solo sobre (vista 2D), las cartas tapaban el sobre vacío y solo asomaba una tira de su base: ahora baja (lo que permita la pantalla) y se ve como en el 3D. El halo del sobre antes de rasgarlo es más visible.
+- Un carrusel 3D con un solo sobre (`packs` de longitud 1) pedía «elegir» lo único que había: ahora tiene su propia entrada: la caja cae y se abre con un haz de luz que dura, el sobre sube vertical por la boca dando una vuelta y se asienta al frente, y la caja cierra la tapa y se desliza a su lugar al costado (sin hundirse ni volver a caer). Pasa solo al rasgado y ya no ofrece volver a «ver todos los sobres».
 - El sobre se veía estirado cuando la proporción declarada no era la de su imagen.
 
 ## [0.0.1]

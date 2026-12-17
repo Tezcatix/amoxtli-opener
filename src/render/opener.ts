@@ -44,6 +44,9 @@ import { CUT_ZONE_BELOW_SEAM, trackZones as trackPackZones } from './zones';
 import { createSpring } from './spring';
 import { injectStyles } from './styles';
 
+/** Cuánto baja (fracción de su alto) el sobre 2D vacío al salir las cartas, para que no quede tapado por ellas. */
+const PACK_BEHIND_DROP = 0.24;
+
 export interface PackOpener {
   /** Inicia la experiencia (salvo `flow.startPaused`, que espera a `start()`) y resuelve al terminar. */
   open(): Promise<OpenResult>;
@@ -534,6 +537,11 @@ export function createPackOpener(options: PackOpenerOptions): PackOpener {
         }
       },
       onIntroEnd: () => {
+        if (choices.length === 1) {
+          // Con un solo sobre no hay nada que elegir: sale de la caja y pasa directo al rasgado, con la caja detrás.
+          later(() => placeable?.choose(), reduced ? 0 : 200 * timing.pace);
+          return;
+        }
         ui.classList.remove('ao-carousel__ui--hidden');
         hint.classList.remove('ao-carousel__hint--hidden');
         placeHint();
@@ -575,8 +583,10 @@ export function createPackOpener(options: PackOpenerOptions): PackOpener {
       },
       onHoldComplete: () => openFocusedInPlace(1),
       onChoose: () => {
-        feedback.sound('crinkle');
-        feedback.buzz(20);
+        if (choices.length > 1) {
+          feedback.sound('crinkle');
+          feedback.buzz(20);
+        }
         ui.classList.add('ao-carousel__ui--hidden');
         arrows.forEach((arrow) => arrow.classList.add('ao-nav--hidden'));
         hint.classList.add('ao-carousel__hint--hidden');
@@ -988,7 +998,7 @@ export function createPackOpener(options: PackOpenerOptions): PackOpener {
     bindText(hint, flow.tearMode === 'swipe' ? 'swipeOrHold' : 'tapToOpen');
     stage.appendChild(hint);
     // Si no quiere este sobre: clic en la caja del fondo (o Escape) vuelve a sacar todos los sobres. El aviso flota debajo de la caja.
-    if (selectable && carousel.canReturn()) {
+    if (choices.length > 1 && carousel.canReturn()) {
       const note = el(doc, 'div', 'ao-carousel__hint ao-carousel__hint--box', { 'aria-hidden': 'true' });
       bindText(note, 'seeAllPacks');
       note.style.opacity = '0';
@@ -1191,7 +1201,10 @@ export function createPackOpener(options: PackOpenerOptions): PackOpener {
     if (!packTorn || !rect || rect.width === 0) {
       return null;
     }
-    return { x: rect.left + rect.width / 2, y: rect.top + rect.height * PACK_TEMPLATE.strip, width: rect.width };
+    // Si el sobre se está bajando (ver renderPhase), la boca se calcula en su destino y no a medio camino.
+    const target = keptPack?.dataset.aoTop;
+    const top = target === undefined ? rect.top : stage.getBoundingClientRect().top + Number(target);
+    return { x: rect.left + rect.width / 2, y: top + rect.height * PACK_TEMPLATE.strip, width: rect.width };
   };
 
   let stackPose: ((entryIndex: number) => ReturnType<typeof stowedPose>) | null = null;
@@ -1374,16 +1387,25 @@ export function createPackOpener(options: PackOpenerOptions): PackOpener {
     const behind = packTorn && (phase === 'stack' || phase === 'redeeming' || phase === 'fan');
     const keep = phase === 'tear' || (phase === 'select' && reentering) || (behind && kept3d) ? kept3d : null;
     const pack2d = behind && !kept3d ? keptPack : null;
-    if (pack2d) {
-      // Se fija el sobre donde está antes de quitar el resto, para que no salte al salir del flujo.
+    let packDropTo: number | null = null;
+    if (pack2d && !pack2d.classList.contains('ao-pack--behind')) {
+      // Se fija el sobre donde está antes de quitar el resto, para que no salte al salir del flujo (solo la primera vez: después ya está fijo).
       const rect = pack2d.getBoundingClientRect();
       const bounds = stage.getBoundingClientRect();
+      const top = rect.top - bounds.top;
       Object.assign(pack2d.style, {
         left: `${(rect.left - bounds.left).toFixed(0)}px`,
-        top: `${(rect.top - bounds.top).toFixed(0)}px`,
+        top: `${top.toFixed(0)}px`,
         width: `${rect.width.toFixed(0)}px`,
         height: `${rect.height.toFixed(0)}px`,
       });
+      // Las cartas se acomodan al centro y taparían el sobre vacío: se baja (lo que el espacio permita) para que asome su base, como en el 3D.
+      const room = bounds.height - top - rect.height - 12;
+      const drop = Math.min(rect.height * PACK_BEHIND_DROP, room);
+      if (drop > 4) {
+        packDropTo = Math.round(top + drop);
+        pack2d.dataset.aoTop = String(packDropTo);
+      }
     }
     const dropping = phase === 'summary' && !reduced && packTorn ? (kept3d?.host ?? keptPack) : null;
     const droppedIs3d = Boolean(dropping) && dropping === kept3d?.host;
@@ -1402,6 +1424,10 @@ export function createPackOpener(options: PackOpenerOptions): PackOpener {
     }
     if (behind) {
       (keep?.host ?? pack2d)?.classList.add(keep ? 'ao-carousel--behind' : 'ao-pack--behind');
+    }
+    if (pack2d && packDropTo !== null) {
+      void pack2d.offsetHeight;
+      pack2d.style.top = `${packDropTo}px`;
     }
     root.setAttribute('data-ao-phase', phase);
     skipButton.hidden = !(flow.allowSkip && (phase === 'stack' || phase === 'fan'));

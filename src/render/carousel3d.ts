@@ -27,6 +27,7 @@ import {
   TEAR_LIFT, TEAR_TILT_BACK, TEAR_OFF_DUR, TORN_GLOW, HOVER_Z, HOVER_Y,
   HOVER_SCALE, HOVER_SPEED, HALO_MARGIN, HALO_OPACITY, STREAK_OPACITY, STREAK_Z,
   REFLECT_GAP, REFLECT_OPACITY, REFLECT_FX, TEAR_EDGE_STEPS,
+  SOLO_LAUNCH, SOLO_FLIGHT, SOLO_RISE_Y, SOLO_BOX_LEAVES, SOLO_SLIDE,
 } from './carousel3d-config';
 import {
   easeInOut, clamp01, easeOut, easeIn, easeOutBack,
@@ -228,10 +229,16 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
   const maxAnisotropy = renderer.capabilities?.getMaxAnisotropy?.() ?? 1;
 
   const boxMode = !!options.box && !options.reduced;
+  /** Un solo sobre con caja: entrada propia (sube vertical, la caja se va a un lado) en vez de la del reparto. */
+  const solo = boxMode && N === 1;
   const stagger = Math.min(BOX_STAGGER, BOX_LAUNCH_SPAN / N);
-  const launchAt = (i: number): number => BOX_FIRST_LAUNCH + i * stagger;
-  const exitAt = launchAt(N - 1) + 0.35;
-  const introTotal = boxMode ? Math.max(launchAt(N - 1) + BOX_FLIGHT, exitAt + BOX_EXIT_DUR) + 0.15 : INTRO_S;
+  const launchAt = (i: number): number => (solo ? SOLO_LAUNCH : BOX_FIRST_LAUNCH + i * stagger);
+  const exitAt = solo ? SOLO_LAUNCH + SOLO_FLIGHT * SOLO_BOX_LEAVES : launchAt(N - 1) + 0.35;
+  const introTotal = solo
+    ? Math.max(SOLO_LAUNCH + SOLO_FLIGHT, exitAt + SOLO_SLIDE) + 0.15
+    : boxMode
+      ? Math.max(launchAt(N - 1) + BOX_FLIGHT, exitAt + BOX_EXIT_DUR) + 0.15
+      : INTRO_S;
   const BOX_BASE_Y = -0.3;
   const boxMaterials: any[] = [];
   const boxTextures: any[] = [];
@@ -333,10 +340,19 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
     }
     boxGroup.rotation.z = dropT < 1 ? (1 - dropT) * 0.25 : Math.sin(sinceLand * 18) * 0.03 * Math.exp(-sinceLand * 6);
     const open = clamp01((introT - BOX_LID_AT) / BOX_LID_DUR);
-    lidPivot.rotation.x = -BOX_LID_ANGLE * easeOutBack(open);
-    const exitT = clamp01((introT - exitAt) / BOX_EXIT_DUR);
+    // Con un solo sobre la caja no se hunde: cierra la tapa y se desliza a su lugar al costado (`slide` va de 0 a 1).
+    const slide = solo ? easeInOut(clamp01((introT - exitAt) / SOLO_SLIDE)) : 0;
+    const lidClose = solo ? easeIn(clamp01((introT - exitAt) / (SOLO_SLIDE * 0.5))) : 0;
+    lidPivot.rotation.x = -BOX_LID_ANGLE * easeOutBack(open) * (1 - lidClose);
+    const exitT = solo ? 0 : clamp01((introT - exitAt) / BOX_EXIT_DUR);
     y -= easeIn(exitT) * 6;
-    if (replay) {
+    if (solo) {
+      const place = placeBackBox();
+      const backScale = camera.aspect < 0.9 ? BACK_SCALE_NARROW : BACK_SCALE;
+      boxGroup.position.set(place.x * easeOut(slide), y + (place.y - y) * slide, place.z * slide);
+      boxGroup.scale.setScalar(1 + (backScale - 1) * slide);
+      boxGroup.rotation.y = -0.45 * slide;
+    } else if (replay) {
       // Al volver a ver todos los sobres, la caja del fondo viaja al centro y crece, en vez de caer desde arriba.
       const m = easeInOut(clamp01((introT - replayT0) / RETURN_MOVE));
       boxGroup.position.set(replayFrom.x * (1 - m), replayFrom.y + (y - replayFrom.y) * m, replayFrom.z * (1 - m));
@@ -353,13 +369,15 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
       material.opacity = alpha;
     });
     const sinceOpen = Math.max(0, introT - BOX_LID_AT);
-    const burst = open > 0 ? 0.35 + 0.65 * Math.exp(-sinceOpen * 1.6) : 0;
+    // Con un solo sobre el haz de luz dura mientras sube y se apaga cuando la caja se va; con varios es un destello que cae rápido.
+    const burst = open > 0 ? (solo ? 0.5 + 0.5 * Math.exp(-sinceOpen * 0.7) : 0.35 + 0.65 * Math.exp(-sinceOpen * 1.6)) : 0;
+    const glowAlpha = alpha * (1 - slide);
     glowBloom.material.transparent = true;
     glowShaft.material.transparent = true;
-    glowBloom.material.opacity = 0.85 * open * burst * alpha;
-    glowShaft.material.opacity = 0.6 * open * burst * alpha;
-    glowShaft.scale.set(1.8, 3 + 6 * easeOut(open), 1);
-    boxLight.intensity = 70 * open * burst * alpha;
+    glowBloom.material.opacity = 0.85 * open * burst * glowAlpha;
+    glowShaft.material.opacity = 0.6 * open * burst * glowAlpha;
+    glowShaft.scale.set(1.8, 3 + (solo ? 8 : 6) * easeOut(open), 1);
+    boxLight.intensity = 70 * open * burst * glowAlpha;
     boxGroup.visible = exitT < 1;
     if (introT >= BOX_DROP) {
       fire('land', 'land');
@@ -534,6 +552,13 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
   /** Inclinación del sobre elegido siguiendo al puntero, y posición del puntero (de -1 a 1). */
   let heldTiltX = 0;
   let heldTiltY = 0;
+  /**
+   * Balanceo de «sobre colgando de un hilo»: un péndulo con el pivote arriba (adelante y atrás), con un segundo ritmo más lento para que no se
+   * vea mecánico. `swayAmp` lo enciende poco a poco al terminar la entrada. `swayOff` es lo que ya se le sumó a la posición del sobre elegido.
+   */
+  let swayAmp = 0;
+  let swayOff = { y: 0, z: 0 };
+  const swing = (phase: number): number => Math.sin(time * 1.55 + phase) * 0.1 + Math.sin(time * 0.83 + phase * 1.7) * 0.035;
   let pointerX = 0;
   let pointerY = 0;
   let tearDir: 1 | -1 = 1;
@@ -584,7 +609,9 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
       if ((only && mesh !== only) || (heroLeaving && mesh === hero) || (inPlace && mesh === hero)) {
         continue;
       }
-      const flying = launching && i !== replayHero;
+      const flying = launching && i !== replayHero && !(solo && introT >= SOLO_LAUNCH + SOLO_FLIGHT);
+      /** Con un solo sobre, el halo, el borde y el reflejo se encienden al final del vuelo (con varios, al aterrizar). */
+      const lit = flying ? (solo ? clamp01(((introT - SOLO_LAUNCH) / SOLO_FLIGHT - 0.7) / 0.3) : 0) : 1;
       let a = (i - pos) * STEP;
       a = Math.atan2(Math.sin(a), Math.cos(a));
       const front = Math.max(0, Math.cos(a));
@@ -600,7 +627,8 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
       mesh.position.y = options.reduced ? 0 : Math.sin(time * 1.3 + i * 1.1) * 0.05 * (0.6 + 0.4 * front);
       mesh.rotation.y = tilt;
       mesh.rotation.z = 0;
-      const base = ((BASE_S + POP_S) / (1 + SIDE_SHRINK * along)) * (fade > 0.01 ? 1 : 0.0001);
+      mesh.rotation.x = 0;
+      const base =((BASE_S + POP_S) / (1 + SIDE_SHRINK * along)) * (fade > 0.01 ? 1 : 0.0001);
       const lift = hovers[i]!;
       if (lift > 0.001) {
         // Se levanta, se acerca a la cámara, se agranda un poco y se endereza hacia el frente.
@@ -626,17 +654,17 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
       const halo = mesh.userData.halo;
       if (halo) {
         const breathe = options.reduced ? 1 : 0.8 + 0.2 * Math.sin(time * 2.2 + i);
-        halo.material.opacity = flying ? 0 : level * breathe * HALO_OPACITY * (1 + 0.35 * lift);
+        halo.material.opacity = level * breathe * HALO_OPACITY * (1 + 0.35 * lift) * lit;
       }
       const streak = mesh.userData.streak;
-      const streakLevel = flying ? 0 : level * STREAK_OPACITY * (1 + 0.5 * lift);
+      const streakLevel = level * STREAK_OPACITY * (1 + 0.5 * lift) * lit;
       streak.uniforms.uOpacity.value = streakLevel;
       streak.uniforms.uTime.value = options.reduced ? 0.3 + i * 0.37 : time + i * 0.37;
       mesh.userData.streakMeshes.forEach((plane: any) => {
         plane.visible = streakLevel > 0.01;
       });
       const reflection = mesh.userData.mirror;
-      reflection.material.opacity = flying ? 0 : level * REFLECT_OPACITY * (1 + 0.25 * lift);
+      reflection.material.opacity = level * REFLECT_OPACITY * (1 + 0.25 * lift) * lit;
       reflection.visible = reflection.material.opacity > 0.01;
       const mirrorHalo = mesh.userData.mirrorHalo;
       const mirrorStreak = mesh.userData.mirrorStreak;
@@ -648,7 +676,28 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
       if (!choosing) {
         setOpacity(mesh, (intro < 1 ? intro : 1) * fade);
       }
-      if (flying) {
+      if (flying && solo) {
+        // Un solo sobre: sube vertical por la boca de la caja dando una vuelta completa y luego se acerca a la cámara hasta su lugar.
+        const p = clamp01((introT - SOLO_LAUNCH) / SOLO_FLIGHT);
+        if (p <= 0) {
+          mesh.scale.setScalar(0.0001);
+          continue;
+        }
+        const rise = easeOut(clamp01(p / 0.62));
+        const settle = easeInOut(clamp01((p - 0.5) / 0.5));
+        const sy = mesh.position.y;
+        const sz = mesh.position.z;
+        const peakY = BOX_BASE_Y + (SOLO_RISE_Y - BOX_BASE_Y) * rise;
+        mesh.position.x = 0;
+        mesh.position.y = peakY * (1 - settle) + sy * settle;
+        mesh.position.z = 0.25 * (1 - settle) + sz * settle;
+        mesh.rotation.y = Math.PI * 2 * easeInOut(p);
+        mesh.rotation.z = Math.sin(p * Math.PI) * 0.1;
+        mesh.scale.setScalar(base * (0.4 + 0.6 * easeOut(p)));
+        mesh.renderOrder = Math.round(mesh.position.z * 10);
+        setGlow(mesh, front, (1 - p) * 0.9);
+        setOpacity(mesh, 1);
+      } else if (flying) {
         // Sale volando de la caja: sube por la boca y describe un arco hasta su lugar del anillo.
         const p = clamp01((introT - launchAt(i)) / BOX_FLIGHT);
         if (p <= 0) {
@@ -668,6 +717,14 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
         mesh.scale.setScalar(base * (0.42 + 0.58 * e));
         setGlow(mesh, front, (1 - p) * 0.7);
         setOpacity(mesh, 1);
+      } else if (!options.reduced && swayAmp > 0.001) {
+        // Cuelga de su borde de arriba: se mece hacia el frente y hacia atrás (el centro sube un poco y se desplaza en Z) y cabecea un poco de lado.
+        const theta = swing(i * 0.9) * swayAmp * (0.55 + 0.45 * front);
+        const half = 0.5 * aspect * mesh.scale.x;
+        mesh.rotation.x = theta;
+        mesh.rotation.z = Math.sin(time * 0.9 + i) * 0.03 * swayAmp * front;
+        mesh.position.y += half * (1 - Math.cos(theta));
+        mesh.position.z -= half * Math.sin(theta);
       }
     }
   };
@@ -766,7 +823,9 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
         mesh.position.z -= dt * 3;
       }
     });
-    if (boxGroup) {
+    if (solo) {
+      stepBackBox(dt);
+    } else if (boxGroup) {
       stepStoreBox();
     }
     if (chooseT >= chooseTotal) {
@@ -809,13 +868,17 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
       material.transparent = alpha < 1;
       material.opacity = alpha;
     });
-    glowBloom.material.opacity = 0.3 * backHover * alpha;
+    // Un brillo suave y ligero que respira siempre (más fuerte al pasar el puntero), para que la caja no quede apagada junto al sobre.
+    const pulse = options.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(time * 1.8);
+    const shine = Math.min(appear, swayAmp) * (0.55 + 0.45 * pulse);
+    glowBloom.material.transparent = true;
+    glowBloom.material.opacity = (0.16 * shine + 0.3 * backHover) * alpha;
     glowShaft.material.opacity = 0;
-    boxLight.intensity = 8 * backHover * alpha;
+    boxLight.intensity = (3.5 * shine + 8 * backHover) * alpha;
   };
 
   const returnToPacks = (): void => {
-    if (!held || returnRequested || !boxGroup || tearOffT >= 0 || tearShown > 0.05) {
+    if (N < 2 || !held || returnRequested || !boxGroup || tearOffT >= 0 || tearShown > 0.05) {
       return;
     }
     returnRequested = true;
@@ -848,6 +911,7 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
     holdT = 0;
     heldTiltX = 0;
     heldTiltY = 0;
+    swayOff = { y: 0, z: 0 };
     if (hero) {
       hero.rotation.x = 0;
     }
@@ -972,8 +1036,17 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
       heldTiltX += (-pointerY * 0.1 - heldTiltX) * follow;
       heldTiltY += (pointerX * 0.16 - heldTiltY) * follow;
       const body = tearGroup ?? hero;
-      body.rotation.x = heldTiltX;
+      // El balanceo se calma al empezar a rasgar. El sobre cuelga de su borde de arriba: gira adelante y atrás y su centro se desplaza con él.
+      const amp = swayAmp * (1 - clamp01(tearShown * 3));
+      const theta = swing(0) * amp;
+      const half = 0.5 * aspect * body.scale.x;
+      const off = { y: half * (1 - Math.cos(theta)), z: -half * Math.sin(theta) };
+      body.position.y += off.y - swayOff.y;
+      body.position.z += off.z - swayOff.z;
+      swayOff = off;
+      body.rotation.x = heldTiltX + theta;
       body.rotation.y = heldTiltY;
+      body.rotation.z = Math.sin(time * 0.9) * 0.03 * amp;
     }
     // El halo respira y el borde sigue brillando mientras se espera el rasgado; al rasgar se apagan con el sobre.
     const fade = tearOffT < 0 ? 1 : tornGlow(tearOffT);
@@ -1159,10 +1232,11 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
     last = now;
     time += dt;
+    swayAmp += ((introT >= introTotal ? 1 : 0) - swayAmp) * Math.min(1, dt * 1.6);
     if (introT < introTotal) {
       introT += dt;
       pos = boxMode
-        ? replay
+        ? replay || solo
           ? replayRestPos
           : -0.9 * (1 - easeOut(clamp01((introT - BOX_FIRST_LAUNCH) / (introTotal - BOX_FIRST_LAUNCH))))
         : -3 * (1 - easeOut(clamp01(introT / introTotal)));
@@ -1173,6 +1247,10 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
       introEnded = true;
       replay = false;
       replayHero = -1;
+      if (solo) {
+        // La caja ya llegó a su sitio al costado: la caja de fondo sigue desde ahí, sin volver a aparecer.
+        backT = 10;
+      }
       options.onIntroEnd?.();
     } else if (choosing) {
       stepChoose(dt);
@@ -1350,7 +1428,7 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
     chooseTotal = CHOOSE_S;
     heroAt = 0;
     heroLeaving = false;
-    if (boxGroup) {
+    if (boxGroup && !solo) {
       // Los demás sobres se guardan en la caja, de los más cercanos al elegido a los más lejanos.
       const chosen = hero.userData.index as number;
       const around = (i: number): number => Math.min(Math.abs(i - chosen), N - Math.abs(i - chosen));
@@ -1575,7 +1653,7 @@ export function createCarousel3D(THREE: ThreeNamespace, mount: HTMLElement, opti
       }
       return { left: minX, top: minY, width: maxX - minX, height: maxY - minY };
     },
-    canReturn: () => boxMode && !!boxGroup && !inPlace,
+    canReturn: () => boxMode && !!boxGroup && !inPlace && N > 1,
     returnToPacks,
     resume,
     setHandlers(handlers) {

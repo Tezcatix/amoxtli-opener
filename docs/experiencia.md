@@ -13,7 +13,7 @@ El formulario es un `role="dialog"` y sus campos tienen etiqueta; los obligatori
 
 ## 1. Selección (`select`)
 
-Solo si pasaste `packs`.
+Solo si pasaste `packs`. Con **un solo sobre** y el carrusel 3D (con `box`), no hay nada que elegir: la caja cae y se abre con un haz de luz, el sobre sube vertical por la boca dando una vuelta y se asienta al frente, y la caja cierra la tapa y se desliza a un lado. Pasa solo al rasgado (sin el aviso de «ver los sobres»).
 
 ### Carrusel 3D (con `three`)
 - Entra una caja que cae, se abre y de ella salen los sobres a su sitio (si pasaste `box`).
