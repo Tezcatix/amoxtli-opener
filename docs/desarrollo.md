@@ -39,12 +39,13 @@ Las pruebas están en [`tests/`](../tests/) y se agrupan por tema:
 | `opener.dom.test.ts` | El abridor completo en un DOM simulado (happy-dom): fases, `redeem`, textos, tiempos. |
 | `select.test.ts` | Selección de varios sobres. |
 | `effects.test.ts` | Efectos de las cartas en el render. |
+| `showcase.test.ts` | Piezas puras de la vitrina 3D (placa, cuerdas, cámara, tema, tamaño de los objetos, modo mínimo), la lista y las barras, y su caída sin WebGL. |
 | `audio.test.ts` | Sintetizador, mezcla de sonido y vibración. |
 | `palette.test.ts` | Colores dominante y secundario de unos píxeles. |
 | `render-helpers.test.ts` | `timing`, `labels` ligados y utilidades. |
 | `amoxtli-preset.test.ts`, `demo-data.test.ts` | El preset de Amoxtli y los datos falsos de la demo. |
 
-El carrusel 3D necesita WebGL y no se prueba en el DOM simulado: se verifica a mano con la demo. Por eso conviene que la lógica nueva viva en `core/` o en módulos pequeños y puros, que sí se prueban.
+El carrusel 3D y la vitrina 3D necesitan WebGL y no se prueban en el DOM simulado: se verifican a mano con la demo (`demo/index.html` y `demo/showcase.html`). De la vitrina se prueban sus piezas puras y que devuelva `null` sin WebGL (`showcase.test.ts`). Por eso conviene que la lógica nueva viva en `core/` o en módulos pequeños y puros, que sí se prueban.
 
 ## La demo
 

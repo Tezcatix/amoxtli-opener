@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>amoxtli-opener · vitrina</title>
+<style>
+  html,body{margin:0;height:100%;background:#07030f;font-family:system-ui,sans-serif;color:#fff}
+  #stage{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 35%,#4a2b86 0%,#1d1245 55%,#0b0720 100%)}
+  /* Lo de encima de la vitrina es del anfitrión: la librería solo dibuja la escena. */
+  #ui{position:fixed;left:14px;bottom:14px;z-index:3;display:flex;flex-wrap:wrap;max-width:340px;gap:8px;align-items:center;padding:10px 14px;border-radius:16px;background:rgba(20,10,40,.7);border:1px solid rgba(255,255,255,.15);font-size:14px}
+  #ui button{font:inherit;padding:8px 16px;border:0;border-radius:999px;background:#8b7bff;color:#fff;font-weight:600;cursor:pointer}
+  .clean #ui,.clean #msg{display:none}
+  #ui select{font:inherit;padding:7px 10px;border-radius:999px;background:#1b1033;color:#fff;border:1px solid #8b7bff}
+  #ui button.alt{background:none;border:1px solid #8b7bff;color:#cfc8ff}
+  #msg{position:fixed;top:16px;left:16px;z-index:2;font-size:13px;opacity:.8;max-width:60ch}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>if (new URLSearchParams(location.search).has('clean')) { document.documentElement.classList.add('clean'); }</script>
+<div id="msg">Vitrina 3D. Mueve el puntero para inclinar la carta. Necesita <code>npm run build</code> y WebGL.</div>
+<div id="ui">
+  <button id="prev" class="alt">Anterior</button>
+  <span id="name"></span>
+  <button id="next">Siguiente carta</button>
+  <select id="count">
+    <option value="50">50 objetos</option>
+    <option value="4">4 objetos</option>
+    <option value="1">1 objeto</option>
+  </select>
+  <select id="list">
+    <option value="right">Lista: derecha</option>
+    <option value="left">Lista: izquierda</option>
+    <option value="">Sin lista</option>
+  </select>
+  <select id="theme">
+    <option value="amoxtli">Tema: Amoxtli</option>
+    <option value="default">Tema: por defecto</option>
+    <option value="green">Tema: verde (solo primary)</option>
+    <option value="red">Tema: rojo y plata</option>
+    <option value="bare">Tema: sin banderas ni cuerdas</option>
+    <option value="minimal">Tema: mínimo (sin sala, fondo transparente)</option>
+  </select>
+  <button id="again" class="alt">Repetir entrada</button>
+</div>
+<script src="../dist/amoxtli-opener.global.js"></script>
+<script src="../dist-examples/amoxtli-preset.global.js"></script>
+<script type="module">
+  import * as THREE from '../node_modules/three/build/three.module.js';
+  const { createShowcase3D } = window.AmoxtliOpener;
+  const stage = document.getElementById('stage');
+  const names = ['Alakazam — Base Set\n#1/102 • Rare (Holo)', 'Carta de prueba\n#2/102 • Rare', 'Una placa con un texto bastante largo para comprobar que se ajusta'];
+  const accents = ['#ffcf6b', '#7bd6ff', '#ff8bd0'];
+  const themes = {
+    amoxtli: window.AmoxtliPreset.amoxtliShowcase('../examples/amoxtli/assets').theme,
+    default: undefined,
+    green: { primary: '#1f6f4a' },
+    red: { primary: '#8a1c2b', metal: '#c9ced6', rope: '#1c3d8a', glow: '#ff8a8a' },
+    minimal: { ...window.AmoxtliPreset.amoxtliShowcase('../examples/amoxtli/assets').theme, show: { room: false, beam: false, dust: false } },
+    bare: { show: { banners: false, ropes: false, beam: false, dust: false } },
+  };
+  let index = 0;
+  let showcase = null;
+  /** Cada quinto objeto es un producto (un sobre), para ver cómo se muestra algo que no es una carta. */
+  const makeCards = (count) => Array.from({ length: count }, (_, i) => (i % 5 === 4
+    ? { image: '../examples/amoxtli/assets/pack-front-crop.png', kind: 'product', plaque: 'Booster Bundle\nSobre sellado', accent: accents[i % accents.length], label: `Booster Bundle ${i + 1}` }
+    : {
+      image: `data/cards/demo-${String(i + 1).padStart(3, '0')}.svg`,
+      plaque: names[i % names.length],
+      accent: accents[i % accents.length],
+      label: `Objeto ${i + 1}`,
+    }));
+  let cards = makeCards(50);
+  const label = () => { document.getElementById('name').textContent = `Objeto ${index + 1} de ${cards.length}`; };
+  const start = () => {
+    showcase?.dispose();
+    cards = makeCards(Number(document.getElementById('count').value));
+    index = Math.min(index, cards.length - 1);
+    showcase = createShowcase3D(THREE, stage, {
+      cards,
+      list: document.getElementById('list').value || undefined,
+      controls: true,
+      labels: { previous: 'Anterior', next: 'Siguiente', position: (i, n) => `Objeto ${i} de ${n}` },
+      theme: themes[document.getElementById('theme').value],
+      index,
+      onChange: (i) => { index = i; label(); },
+      onReady: () => console.log('vitrina lista'),
+      onError: (error) => console.warn(error.message),
+    });
+    if (!showcase) {
+      document.getElementById('msg').textContent = 'Sin WebGL: la vitrina no se puede mostrar.';
+    }
+    label();
+  };
+  document.getElementById('next').onclick = () => showcase?.next();
+  document.getElementById('prev').onclick = () => showcase?.prev();
+  document.getElementById('again').onclick = start;
+  document.getElementById('theme').onchange = start;
+  document.getElementById('list').onchange = start;
+  document.getElementById('count').onchange = start;
+  start();
+</script>
+</body>
+</html>

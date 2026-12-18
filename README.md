@@ -54,6 +54,7 @@ Cada carta es, como mínimo, `{ id, image }`; con `rarity` (u otro dato que clas
 | [docs/guia-de-uso.md](docs/guia-de-uso.md) | Integrarla en una web o app: el contrato con tu servidor, varios sobres, acciones, errores y limpieza. |
 | [docs/ejemplo-de-integracion.md](docs/ejemplo-de-integracion.md) | Una integración completa paso a paso: servidor, página, resultado y app. |
 | [docs/experiencia.md](docs/experiencia.md) | Qué ve y qué hace la persona en cada fase, con sus gestos (web y móvil) y accesibilidad. |
+| [docs/vitrina.md](docs/vitrina.md) | La vitrina 3D de una carta, un sobre o una caja: subastas con uno o varios objetos, lista y barras, tema y modo mínimo. |
 | [docs/personalizacion.md](docs/personalizacion.md) | Colores, rarezas y efectos, sobres y caja, textos, tiempos, sonido. |
 | [docs/referencia-api.md](docs/referencia-api.md) | Todas las opciones, tipos, métodos, eventos y resultado. |
 | [docs/arquitectura.md](docs/arquitectura.md) | Cómo está organizado el código y por qué. |

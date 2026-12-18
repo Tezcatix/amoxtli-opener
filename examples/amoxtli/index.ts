@@ -1,3 +1,5 @@
+import type { Showcase3DOptions } from '../../src/render/showcase3d';
+import type { ShowcaseTheme } from '../../src/render/showcase3d-theme';
 import type { Labels, PackOpenerOptions } from '../../src/types';
 import { amoxtliTiers } from './tiers';
 
@@ -39,6 +41,29 @@ export const amoxtliLabels: Labels = {
 
 /** Formato de carta del TCG (63 × 88 mm). */
 export const AMOXTLI_CARD_RATIO = 63 / 88;
+
+/**
+ * Tema de la vitrina 3D con la paleta de los sobres y la caja: fondo `#0f1026`, cuerpo `#2a2160` de la caja para el pedestal y las banderas,
+ * dorado del foil de la caja como metal, violeta de acción (`#604aff`) en la cuerda y el violeta claro del dorso (`#a78bfa`) en el cristal.
+ */
+export const amoxtliShowcaseTheme: ShowcaseTheme = {
+  primary: '#2a2160',
+  background: '#0f1026',
+  banner: '#2a2160',
+  metal: '#e2b43a',
+  rope: '#604aff',
+  light: '#f1ecff',
+  glass: '#a78bfa',
+  glow: '#8b7bff',
+};
+
+/**
+ * La vitrina de Amoxtli, para repartir en `createShowcase3D(THREE, mount, { ...amoxtliShowcase('/images/opener'), card })`.
+ * `assetsBase` es la URL (sin barra final) donde se sirve `emblem.svg`: el emblema del dorso de carta, suelto, que va en las banderas.
+ */
+export function amoxtliShowcase(assetsBase = '/images/opener'): Required<Pick<Showcase3DOptions, 'theme'>> {
+  return { theme: { ...amoxtliShowcaseTheme, emblem: `${assetsBase}/emblem.svg` } };
+}
 
 export type AmoxtliPreset = Required<
   Pick<PackOpenerOptions, 'tiers' | 'theme' | 'labels' | 'pack' | 'cardBack' | 'cardAspectRatio' | 'box'>

@@ -253,5 +253,66 @@ Además de `createPackOpener`, el paquete exporta piezas sueltas, útiles para t
 | `TearTracker`, `TurnGuard`, `splitPack`, `roughen` | La lógica del rasgado (progreso, anulación por giro, división del sobre). |
 | `SynthAudio`, `createFeedback` | El sintetizador y el mezclador de sonido y vibración. |
 | `createCarousel3D` | El carrusel 3D de sobres, por separado. |
+| `createShowcase3D(three, mount, options)` | La vitrina 3D de una carta, por separado (ver abajo). |
 | `Emitter` | El emisor de eventos que usa la sesión. |
 | `FEATURES` | Lista de capacidades de la versión (útil para comprobar que se cargó el build correcto). |
+
+## Vitrina 3D (`createShowcase3D`)
+
+Una cúpula de cristal sobre un pedestal con un objeto (carta, sobre, caja) flotando dentro, en una sala con postes con cuerda y banderas. La [guía de la vitrina](vitrina.md) explica cómo usarla; aquí están todas las opciones. **Es solo la animación**: no dibuja precio, botones ni textos de interfaz; quien la usa los pone encima del contenedor. Como el carrusel, recibe `three` por parámetro y devuelve `null` si no hay WebGL.
+
+```ts
+import * as THREE from 'three';
+import { createShowcase3D } from 'amoxtli-opener';
+
+const showcase = createShowcase3D(THREE, document.querySelector('#vitrina')!, {
+  card: { image: '/cartas/alakazam.png', plaque: 'Alakazam — Base Set\n#1/102 • Rare (Holo)', accent: '#ffcf6b' },
+  onReady: () => {},
+});
+showcase?.setCard({ image: '/cartas/otra.png', plaque: ['Otra carta', '#2/102'] });
+showcase?.dispose();
+
+// Subasta con varios objetos: uno a la vez, con tus propias flechas y puntos.
+const lote = createShowcase3D(THREE, mount, { cards: [objeto1, objeto2, objeto3], onChange: (i) => marcarPunto(i) });
+lote?.next(); lote?.prev(); lote?.goTo(2);
+```
+
+| Opción | Qué hace |
+|---|---|
+| `cards` | Varios objetos (subasta con lote): se muestra uno a la vez. En lugar de `card`. |
+| `index` | Cuál de `cards` se muestra primero. Def. 0. |
+| `theme` | Colores, emblema, imágenes propias y elementos de la sala (ver abajo). Todo opcional. |
+| `list` | `'left'` o `'right'`: lista de miniaturas de todos los objetos a ese costado (en fila abajo si el contenedor mide menos de 640 px), con el de la vitrina marcado; tocar uno lo muestra y las flechas del teclado cambian de objeto. Si no caben todas, aparecen flechas en los extremos solo del lado donde hay más, y desplazan la lista. Se oculta con un solo objeto. El contenedor necesita `position` distinto de `static`. Sin `list` no hay lista y la interfaz es tuya. |
+| `controls` | Barra con «anterior», puntos de paginación (o «n / total» si hay más de 9 objetos) y «siguiente», para que se note que hay más objetos: `true` la pone arriba y abajo; `{ top, bottom }` elige. Se oculta con un solo objeto. Con la lista en fila abajo, la barra de abajo se sube sola. |
+| `labels` | Textos de la barra: `previous`, `next` y `position(index, total)` (def. en inglés). |
+| `card.kind` / `card.ratio` | `card` (def.): carta con marco dorado y brillo de foil. `product`: un sobre, una caja… se ve entero, con la silueta de su imagen (respeta la transparencia), sin marco ni brillo; `ratio` (ancho / alto) lo fuerza, y sin él se usa el de la imagen. |
+| `card.thumb` / `card.label` | Miniatura más liviana para la lista (def. `image`) y nombre del objeto (título y lectores de pantalla). |
+| `onChange(index)` | Se pidió otro objeto (`goTo`, `next`, `prev`, `setCards`): actualiza tus puntos. |
+| `card.image` | Imagen del objeto: una carta se recorta a su proporción; un producto se muestra entero. |
+| `card.plaque` | Texto de la placa dorada: cadena (con `\n`) o lista, hasta 2 líneas. Sin él no hay placa. |
+| `card.accent` | Color del resplandor detrás de la carta (p. ej. el de `extractPalette`). |
+| `reduced` | Sin movimiento. Por defecto sigue `prefers-reduced-motion`. |
+| `low` | Menos resolución y sin polvo. |
+| `onReady` / `onError` | La carta ya se ve (también tras `setCard`) / no se pudo cargar una imagen. |
+
+### Tema (`theme`)
+
+Funciona como la personalización de los sobres: todo es opcional y lo que no pasas se **crea a partir de lo que trae por defecto**. Con solo `primary` se derivan el pedestal, el fondo, el piso, las banderas, el cristal y las luces; sin nada sale la vitrina morada y dorada. Los colores son `#rgb` o `#rrggbb` (otro formato se ignora y queda el derivado). Se lee al crear la vitrina; para cambiarlo, créala de nuevo.
+
+| Campo | Qué cambia | Def. |
+|---|---|---|
+| `primary` | Color de la sala: de él salen pedestal, fondo, piso, banderas, cristal y luz de contorno. | `#4a2b86` |
+| `metal` | Aros, tapas, postes, marco de la carta, placa y borde de las banderas. | `#e0b04a` |
+| `rope` | Cuerda de terciopelo. | `#8f1d2c` |
+| `light` | Luz del haz y de los focos. | `#fff1cf` |
+| `glass` | Tinte del cristal. | derivado de `primary` |
+| `background` | Pared, piso y niebla. | derivado de `primary`, muy oscuro |
+| `banner` | Color de las banderas. | derivado de `primary` |
+| `glow` | Resplandor detrás de la carta si esta no trae `accent`. | derivado de `metal` |
+| `emblem` | Imagen del emblema de las banderas (en un círculo). Sin ella, un anillo con estrella del color del metal. | generado |
+| `images` | `wall` (fondo 2:1), `floor` (cuadrada, con el pedestal al centro) y `banner` (con su propia forma: lo transparente se recorta) reemplazan lo generado. | generados |
+| `show` | `room`, `banners`, `ropes` (postes y cuerdas), `beam` (haz de luz) y `dust` (polvo): `false` los quita. **`room: false` es el modo mínimo**: sin pared, piso, banderas ni cuerdas y con el fondo transparente, para que la cúpula flote sobre el fondo de tu página. | todos |
+
+`resolveShowcaseTheme(theme)` devuelve los colores ya completos (útil para que tu interfaz use los mismos). Si una imagen del tema no carga, queda la generada y se avisa con `onError`.
+
+La entrada enciende la luz, sube la carta desde el pedestal girando y cruza un destello por el cristal; después la carta flota y se inclina con el puntero. `setCard(card)` muestra un solo objeto; con varios, `goTo(i)`, `next()` y `prev()` (dan la vuelta) bajan el actual y suben el siguiente, `setCards(cards, index?)` cambia la lista y `index()` dice cuál se ve. Las flechas y los puntos los dibuja tu interfaz. Los números de la escena están en `src/render/showcase3d-config.ts`. Hay una página de prueba en `demo/showcase.html` (tras `npm run build`).

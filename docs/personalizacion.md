@@ -262,7 +262,8 @@ haptics: true    // o { vibrate(pattern) { /* motor háptico de tu app */ } }
 | `assets/box-*.svg` | La caja: frente, tapa y costados. |
 | `assets/card-back.svg` | Dorso de carta (240 × 335). |
 | `tiers.ts` | 8 niveles que cubren las 45 rarezas del catálogo (Común → Hiper Rara). El golpe empieza en Ultra Rara. |
-| `index.ts` | `amoxtliTheme`, `amoxtliLabels` y `amoxtliPreset(assetsBase)`. |
+| `assets/emblem.svg` | El emblema del dorso, suelto (256 × 256), para las banderas de la vitrina 3D. |
+| `index.ts` | `amoxtliTheme`, `amoxtliLabels`, `amoxtliPreset(assetsBase)` y, para la vitrina 3D, `amoxtliShowcase(assetsBase)`. |
 
 ```ts
 import { createPackOpener } from 'amoxtli-opener';
@@ -271,7 +272,13 @@ import { amoxtliPreset } from '…/examples/amoxtli';   // copiar o enlazar desd
 createPackOpener({ mount, code, redeem, ...amoxtliPreset('/images/opener') });
 ```
 
-Copia los SVG a `public/images/opener/` (o sírvelos desde donde convenga y pasa esa ruta a `amoxtliPreset`).
+Para la [vitrina 3D](referencia-api.md#vitrina-3d-createshowcase3d), con la misma paleta (fondo `#0f1026`, cuerpo `#2a2160` de la caja, dorado del foil, violeta de acción):
+
+```ts
+createShowcase3D(THREE, mount, { ...amoxtliShowcase('/images/opener'), card });
+```
+
+Copia los SVG (incluido `emblem.svg`) a `public/images/opener/` (o sírvelos desde donde convenga y pasa esa ruta a `amoxtliPreset`).
 
 ## Lo que no se puede cambiar
 

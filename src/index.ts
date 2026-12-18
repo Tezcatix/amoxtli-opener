@@ -22,6 +22,12 @@ export { createFeedback } from './audio/controller';
 export type { Feedback } from './audio/controller';
 export { createCarousel3D } from './render/carousel3d';
 export type { Carousel3D, Carousel3DItem, Carousel3DOptions } from './render/carousel3d';
+export { createShowcase3D } from './render/showcase3d';
+export type { Showcase3D, Showcase3DOptions, ShowcaseCard } from './render/showcase3d';
+export type { ShowcaseControlEdges, ShowcaseLabels } from './render/showcase3d-controls';
+export { resolveTheme as resolveShowcaseTheme } from './render/showcase3d-theme';
+export type { ShowcaseTheme, ShowcaseShow, ResolvedShowcaseTheme } from './render/showcase3d-theme';
+export type { ShowcaseKind } from './render/showcase3d-parts';
 
 /** Efectos incluidos en esta versión; la demo los muestra para comprobar que cargó el build nuevo. */
-export const FEATURES = ['select-shelf', 'carousel-3d', 'box-intro', 'tear-3d', 'spring-tilt', 'holo-foil', 'particles', 'flow-light', 'tear-split', 'haul-fan', 'sfx-bus'] as const;
+export const FEATURES = ['select-shelf', 'carousel-3d', 'box-intro', 'tear-3d', 'spring-tilt', 'holo-foil', 'particles', 'flow-light', 'tear-split', 'haul-fan', 'sfx-bus', 'showcase-3d'] as const;

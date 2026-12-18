@@ -2,11 +2,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { PACK_TEMPLATE, createPackOpener, resolveTier } from '../src';
+import { PACK_TEMPLATE, createPackOpener, resolveShowcaseTheme, resolveTier } from '../src';
 import { defaultLabels } from '../src/render/labels';
 import {
   AMOXTLI_CARD_RATIO,
   amoxtliPreset,
+  amoxtliShowcase,
+  amoxtliShowcaseTheme,
   amoxtliTheme,
   amoxtliTiers,
 } from '../examples/amoxtli';
@@ -150,5 +152,33 @@ describe('recursos de la caja', () => {
     const svg = readFileSync(resolve(__dirname, '../examples/amoxtli/assets', file), 'utf8');
     expect(svg).toContain('<svg');
     expect(svg).toMatch(/viewBox="0 0 (640 440|640 120|440 440)"/);
+  });
+});
+
+describe('vitrina 3D de Amoxtli', () => {
+  it('apunta el emblema a assetsBase y conserva la paleta', () => {
+    const { theme } = amoxtliShowcase('/img');
+    expect(theme.emblem).toBe('/img/emblem.svg');
+    expect(theme).toMatchObject(amoxtliShowcaseTheme);
+    expect(amoxtliShowcase().theme.emblem).toBe('/images/opener/emblem.svg');
+  });
+
+  it('todos sus colores son válidos (ninguno cae al derivado sin querer)', () => {
+    const resolved = resolveShowcaseTheme(amoxtliShowcaseTheme);
+    expect(resolved.primary).toBe(amoxtliShowcaseTheme.primary);
+    expect(resolved.background).toBe(amoxtliShowcaseTheme.background);
+    expect(resolved.metal).toBe(amoxtliShowcaseTheme.metal);
+    expect(resolved.rope).toBe(amoxtliShowcaseTheme.rope);
+    expect(resolved.glass).toBe(amoxtliShowcaseTheme.glass);
+    expect(resolved.glow).toBe(amoxtliShowcaseTheme.glow);
+  });
+
+  it('emblem.svg es un SVG válido, autocontenido y cuadrado, salido del dorso', () => {
+    const xml = readFileSync(resolve(__dirname, '../examples/amoxtli/assets/emblem.svg'), 'utf8');
+    const doc = new DOMParser().parseFromString(xml, 'image/svg+xml');
+    expect(doc.querySelector('parsererror')).toBeNull();
+    expect(xml).toContain('id="emblem"');
+    expect(xml).toContain('width="256" height="256"');
+    expect(xml).not.toMatch(/<image|href="https?:|xlink:href="https?:/);
   });
 });

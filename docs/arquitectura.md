@@ -69,6 +69,11 @@ Cómo está organizada la librería y las decisiones detrás.
 | `carousel3d.ts` | El carrusel 3D de sobres con three.js: caja, anillo, rasgado sobre el sobre 3D, mantener presionado. |
 | `carousel3d-config.ts` | Los números del carrusel 3D (geometría, cámara, tiempos, intensidades), juntos. |
 | `carousel3d-parts.ts` | Piezas puras del carrusel: arte como textura, geometrías, texturas de brillo y shaders. |
+| `showcase3d.ts` | La vitrina 3D (`createShowcase3D`): escena, entrada, cambio de objeto (carta o producto, recortado a la tarima) y puntero. Reusa `loadArt` y `environment` del carrusel. |
+| `showcase3d-list.ts` | La lista opcional de miniaturas de la vitrina (DOM sobre el contenedor, con los colores del tema). |
+| `showcase3d-controls.ts` | La barra opcional de anterior, puntos y siguiente de la vitrina (arriba y/o abajo). |
+| `showcase3d-config.ts` | Los números de la vitrina (medidas, cámara, tiempos, luces). |
+| `showcase3d-parts.ts` | Piezas puras de la vitrina: texto de la placa, tamaño y descripción del objeto, curva de las cuerdas, distancia de cámara, texturas dibujadas y shaders del cristal y el haz. |
 | `easing.ts` | Funciones de suavizado. |
 | `zones.ts` | Las zonas de corte y de apertura marcadas sobre el sobre. |
 | `timing.ts` | Valores por defecto y límites de `timing`. |
