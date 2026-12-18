@@ -288,6 +288,9 @@ lote?.next(); lote?.prev(); lote?.goTo(2);
 | `card.kind` / `card.ratio` | `card` (def.): carta con marco dorado y brillo de foil. `product`: un sobre, una caja… se ve entero, con la silueta de su imagen (respeta la transparencia), sin marco ni brillo; `ratio` (ancho / alto) lo fuerza, y sin él se usa el de la imagen. |
 | `card.thumb` / `card.label` | Miniatura más liviana para la lista (def. `image`) y nombre del objeto (título y lectores de pantalla). |
 | `onChange(index)` | Se pidió otro objeto (`goTo`, `next`, `prev`, `setCards`): actualiza tus puntos. |
+| `inset` | Píxeles que tu interfaz tapa a los lados del contenedor, `{ left?, right? }` (un panel encima de la vitrina, por ejemplo): la escena se encuadra en el espacio libre y se corre a él, y el fondo sigue llenando todo. Puede ser una función que devuelva ese objeto, y se lee en cada cambio de tamaño. Nunca deja menos del 40 % del ancho. La lista de miniaturas en columna ya se descuenta sola. |
+| `parallax` | Qué se mueve con el puntero: `'scene'` (por defecto) desplaza un poco la cámara e inclina la carta; `'card'` deja la cámara quieta y solo inclina la carta, para que mover o tocar en otro lado no mueva la sala. |
+| `onSelect(index)` | El visitante tocó el objeto de la vitrina (la carta o el producto, no la sala ni el cristal): `index` es cuál de la lista. Sirve para abrir su detalle. Arrastrar no cuenta (un clic es un toque de menos de 0.6 s y 6 px de movimiento). Con esto el canvas es un botón (`role="button"`, enfocable; Enter o espacio también lo disparan) y el cursor pasa a «mano» sobre el objeto. Sin esto, el canvas sigue siendo una imagen. |
 | `card.image` | Imagen del objeto: una carta se recorta a su proporción; un producto se muestra entero. |
 | `card.plaque` | Texto de la placa dorada: cadena (con `\n`) o lista, hasta 2 líneas. Sin él no hay placa. |
 | `card.accent` | Color del resplandor detrás de la carta (p. ej. el de `extractPalette`). |

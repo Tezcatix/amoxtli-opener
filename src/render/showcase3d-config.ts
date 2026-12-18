@@ -12,6 +12,11 @@ export const HOLDER_MARGIN = 0.085;
 export const HOLDER_DEPTH = 0.07;
 /** Altura del centro de la carta en reposo. */
 export const CARD_Y = 0.12;
+/** Al inspeccionar (`inspect(true)`) el objeto sale del cristal: cuánto se acerca a la cámara (fracción de la distancia), cuánto crece y se pone derecho. */
+export const INSPECT_PULL = 0.34;
+export const INSPECT_SCALE = 0.1;
+export const INSPECT_LIFT = 0.1;
+export const INSPECT_RATE = 6;
 
 export const FLOOR_Y = -2.6;
 /** Escalones del pedestal: radio, alto y, juntos, la altura a la que queda la parte de arriba. */
@@ -51,6 +56,10 @@ export const LIGHTS = { ambient: 0.55, hemi: 1.1, spot: 55, rim: 1.5, inner: 6 }
 /** Lo que ocupan, en px, una barra de controles con su margen y la lista en fila abajo; la escena se encuadra en lo que queda. */
 export const BAR_PX = 62;
 export const LIST_ROW_PX = 92;
+/** Lo que ocupa la lista de miniaturas cuando va en columna a un costado (px): la escena se encuadra sin ella. */
+export const LIST_COL_PX = 92;
+/** Fracción mínima del contenedor (alto o ancho) que se le deja a la escena aunque barras, lista o `inset` tapen más: así no se vuelve diminuta. */
+export const MIN_FREE = 0.4;
 /** Cuánto se mueve la cámara con el puntero (en unidades de escena). */
 export const PARALLAX_X = 0.45;
 export const PARALLAX_Y = 0.18;

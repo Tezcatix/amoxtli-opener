@@ -9,6 +9,8 @@ Es un export aparte del paquete (`createShowcase3D`), como el carrusel de sobres
 - [Una subasta con varios objetos](#una-subasta-con-varios-objetos)
 - [Objetos: cartas y productos](#objetos-cartas-y-productos)
 - [Cómo integrarla en tu página](#cómo-integrarla-en-tu-página)
+- [Interfaz encima de la vitrina](#interfaz-encima-de-la-vitrina)
+- [Tocar el objeto](#tocar-el-objeto)
 - [Lista de miniaturas y barras de control](#lista-de-miniaturas-y-barras-de-control)
 - [Tema](#tema)
 - [Modo mínimo](#modo-mínimo)
@@ -80,6 +82,7 @@ lote?.setCards(otraSubasta, 0);   // cambia toda la lista
 | `goTo(i)` | Muestra el objeto `i`. Fuera de rango o el mismo que ya se ve: se ignora. |
 | `next()` / `prev()` | Dan la vuelta: después del último va el primero. Con un solo objeto no hacen nada. |
 | `index()` | Cuál objeto está pedido. Cambia en cuanto lo pides, aunque su imagen aún esté cargando. |
+| `inspect(on)` | Saca el objeto del cristal, lo acerca a la cámara y lo pone derecho (`true`), o lo devuelve a su sitio (`false`). Solo se mueve el objeto: la sala no cambia. Sirve para destacar lo que se está viendo en detalle (por ejemplo, mientras el anfitrión muestra su modal). |
 | `dispose()` | Libera todo y quita el canvas y la interfaz. Llámalo al salir. |
 
 `onChange(i)` se dispara con cada `goTo`, `next`, `prev`, `setCard` y `setCards`, venga de tu código, de la lista o de las barras. Úsalo para mantener tu propia interfaz sincronizada. Si piden un objeto mientras otro aún carga, gana el último y el anterior se descarta. Si la imagen del objeto pedido no carga, se avisa por `onError` y el índice, la lista y las barras **vuelven al objeto que sí se ve**, con un `onChange` con ese índice.
@@ -126,6 +129,33 @@ La vitrina se dibuja en el contenedor y no tiene nada más. Tus textos y botones
 - Si prefieres tu propia interfaz (flechas, puntos o una grilla de artículos), no pases `list` ni `controls` y llama a `goTo`, `next` y `prev`. Mantén tu marca de selección con `onChange`.
 - Las barras y la lista tienen `z-index: 2`. Si pones elementos tuyos encima, dales uno mayor.
 - Para cambiar el tema o las opciones hay que **crear la vitrina de nuevo**: `dispose()` y otro `createShowcase3D`. Solo los objetos se cambian en caliente.
+
+## Interfaz encima de la vitrina
+
+Si pones un panel tuyo encima de la vitrina (un panel de pujas a un costado, por ejemplo), dile a la librería cuánto tapa con `inset`: la escena se encuadra en el espacio libre y se corre a él, mientras la sala y el fondo siguen llenando todo el contenedor.
+
+```ts
+createShowcase3D(THREE, mount, { cards, inset: { right: 380 } });
+// o, si depende del ancho de tu página, una función que se lee en cada cambio de tamaño:
+createShowcase3D(THREE, mount, { cards, inset: () => (matchMedia('(min-width: 1024px)').matches ? { right: 380 } : {}) });
+```
+
+- Son píxeles, `{ left?, right? }`; lo que no sea un número positivo cuenta como 0.
+- La lista de miniaturas en columna (`list: 'left' | 'right'`) ya se descuenta sola: no la sumes.
+- Nunca queda menos del 40 % del ancho para la escena, aunque lo tapado sea más.
+
+## Tocar el objeto
+
+`onSelect(index)` avisa cuando alguien toca el objeto de la vitrina (la carta o el producto; la sala y el cristal no cuentan). Úsalo para abrir el detalle del objeto: tú decides qué se abre.
+
+```ts
+createShowcase3D(THREE, mount, { cards, onSelect: (i) => abrirDetalle(cards[i]) });
+```
+
+- Solo cuenta un clic: un toque corto (menos de 0.6 s) casi sin movimiento (6 px). Arrastrar o inclinar con el puntero no lo dispara.
+- El cursor pasa a «mano» solo sobre el objeto, y no antes de que termine la entrada ni mientras se hunde para cambiarlo.
+- Con `onSelect` el canvas es un botón: `role="button"`, se puede enfocar con el teclado y Enter o espacio lo disparan. El `aria-label` sigue siendo el del objeto.
+- Sin `onSelect` no cambia nada: el canvas sigue siendo una imagen.
 
 ## Lista de miniaturas y barras de control
 
@@ -187,7 +217,7 @@ Copia `emblem.svg` junto con los demás SVG a `public/images/opener/`. Ver [Pers
 
 ## Accesibilidad y movimiento reducido
 
-- El canvas tiene `role="img"` y un `aria-label` con el `label` del objeto (o su placa), y cambia con cada objeto.
+- El canvas tiene `role="img"` (`role="button"` si pasas `onSelect`) y un `aria-label` con el `label` del objeto (o su placa), y cambia con cada objeto.
 - La lista es un `listbox` de opciones con su `aria-selected`; el teclado cambia de objeto. Las flechas de desplazamiento de la lista no son paradas de teclado ni se anuncian.
 - Las barras tienen botones con etiqueta (`labels`) y el contador se anuncia (`aria-live`).
 - Con `reduced: true` (por defecto sigue `prefers-reduced-motion`) la escena aparece ya montada: sin entrada, sin flotar y sin destellos; al cambiar de objeto el actual baja y el nuevo aparece ya en su sitio, sin subir girando.

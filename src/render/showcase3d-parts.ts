@@ -3,7 +3,7 @@
  * Piezas de la vitrina 3D que no guardan estado: textos de la placa, curva de las cuerdas, distancia de la cámara, texturas dibujadas en un
  * lienzo (placa, bandera, piso, fondo, brillo) y los shaders del cristal y del haz de luz. Reciben el espacio de nombres de three.js.
  */
-import { CARD_H, CARD_RATIO, CARD_W, PRODUCT_MAX_H, PRODUCT_MAX_W, VIEW_H, VIEW_W } from './showcase3d-config';
+import { CARD_H, CARD_RATIO, CARD_W, MIN_FREE, PRODUCT_MAX_H, PRODUCT_MAX_W, VIEW_H, VIEW_W } from './showcase3d-config';
 import type { ThreeNamespace } from './carousel3d-parts';
 import type { ResolvedShowcaseTheme } from './showcase3d-theme';
 import { withAlpha } from './showcase3d-theme';
@@ -309,3 +309,27 @@ void main() {
   float a = uOpacity * along * pow(facing, 2.0);
   gl_FragColor = vec4(uColor, clamp(a, 0.0, 1.0));
 }`;
+
+/** Píxeles que tu interfaz tapa a los lados del contenedor (un panel encima de la vitrina, por ejemplo). */
+export interface ShowcaseInset {
+  left?: number;
+  right?: number;
+}
+
+const sidePx = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0);
+
+/** Los píxeles tapados a cada lado: lo que no es un número positivo cuenta como 0. */
+export function resolveInset(value: ShowcaseInset | null | undefined): { left: number; right: number } {
+  return { left: sidePx(value?.left), right: sidePx(value?.right) };
+}
+
+/**
+ * El ancho (px) que queda libre entre lo que se tapa a los lados (nunca menos de `MIN_FREE` del ancho, para que la escena no se vuelva diminuta) y
+ * cuánto hay que correr el centro de la escena para que quede en ese espacio (+ es hacia la derecha).
+ */
+export function sideFrame(width: number, left: number, right: number): { free: number; offset: number } {
+  const safe = width > 0 && Number.isFinite(width) ? width : 1;
+  const free = Math.max(safe * MIN_FREE, safe - left - right);
+  const reach = (safe - free) / 2;
+  return { free, offset: Math.max(-reach, Math.min(reach, (left - right) / 2)) };
+}

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { createShowcase3D } from '../src';
-import { cameraDistance, describeObject, objectSize, plaqueLines, ropePoints } from '../src/render/showcase3d-parts';
+import { cameraDistance, describeObject, objectSize, plaqueLines, resolveInset, ropePoints, sideFrame } from '../src/render/showcase3d-parts';
 import { BAR_PX, CARD_H, CARD_W, PRODUCT_MAX_H, PRODUCT_MAX_W } from '../src/render/showcase3d-config';
 import { MAX_DOTS, createShowcaseControls } from '../src/render/showcase3d-controls';
 import { COMPACT_BELOW, createShowcaseList } from '../src/render/showcase3d-list';
@@ -450,5 +450,28 @@ describe('modo mínimo (show.room)', () => {
     expect(resolveShow(undefined, true).dust).toBe(false);
     expect(resolveShow({ beam: false }).beam).toBe(false);
     expect(resolveShow({ banners: false }).ropes).toBe(true);
+  });
+});
+
+describe('resolveInset y sideFrame', () => {
+  it('lo que no es un número positivo cuenta como 0', () => {
+    expect(resolveInset({ left: 40, right: 360 })).toEqual({ left: 40, right: 360 });
+    expect(resolveInset({ left: -5, right: Number.NaN })).toEqual({ left: 0, right: 0 });
+    expect(resolveInset(undefined)).toEqual({ left: 0, right: 0 });
+    expect(resolveInset({ left: '40' as unknown as number })).toEqual({ left: 0, right: 0 });
+  });
+
+  it('el espacio libre baja lo tapado y el centro se corre hacia él', () => {
+    expect(sideFrame(1000, 0, 0)).toEqual({ free: 1000, offset: 0 });
+    expect(sideFrame(1000, 0, 360)).toEqual({ free: 640, offset: -180 });
+    expect(sideFrame(1000, 100, 0)).toEqual({ free: 900, offset: 50 });
+    expect(sideFrame(1000, 100, 360)).toEqual({ free: 540, offset: -130 });
+  });
+
+  it('nunca deja menos del 40 % del ancho y el corrimiento no se sale de lo tapado', () => {
+    const { free, offset } = sideFrame(1000, 0, 900);
+    expect(free).toBe(400);
+    expect(offset).toBe(-300);
+    expect(sideFrame(0, 10, 10).free).toBeGreaterThan(0);
   });
 });

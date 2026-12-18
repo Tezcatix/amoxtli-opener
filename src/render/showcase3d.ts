@@ -12,7 +12,7 @@
  */
 import {
   CARD_RATIO, CARD_W, CARD_H, HOLDER_MARGIN, HOLDER_DEPTH, CARD_Y, FLOOR_Y, TIERS, PLINTH_TOP_Y, GLASS_R, GLASS_TOP_Y, CAP_H,
-  VIEW_H, LIST_ROW_PX, LIGHTS, POSTS, POST_H, ROPE_SAG, BANNER_X, BANNER_Z, BANNER_W, BANNER_H, BANNER_TOP_Y, WALL_Z,
+  INSPECT_LIFT, INSPECT_PULL, INSPECT_RATE, INSPECT_SCALE, VIEW_H, VIEW_W, LIST_ROW_PX, LIST_COL_PX, MIN_FREE, LIGHTS, POSTS, POST_H, ROPE_SAG, BANNER_X, BANNER_Z, BANNER_W, BANNER_H, BANNER_TOP_Y, WALL_Z,
   CAM_FOV, CAM_Y, CAM_LOOK_Y, PARALLAX_X, PARALLAX_Y, TILT_Y, TILT_X,
   INTRO_LIGHT_S, INTRO_CARD_AT, RISE_S, LEAVE_SWAP_S, RISE_SWAP_S, SWAP_SPIN, INTRO_DOLLY, INTRO_DOLLY_S, RISE_DEPTH, SWEEP_AT, SWEEP_S,
   BOB_AMP, BOB_SPEED, SWAY_AMP, SWAY_SPEED, SHEEN_EVERY_S, SHEEN_S, DUST_COUNT, DUST_TOP_Y, DUST_BOTTOM_Y,
@@ -23,13 +23,14 @@ import type { ThreeNamespace } from './carousel3d-parts';
 import { createShowcaseControls } from './showcase3d-controls';
 import type { ShowcaseControlEdges, ShowcaseLabels } from './showcase3d-controls';
 import { COMPACT_BELOW, createShowcaseList } from './showcase3d-list';
+import { createShowcaseSelect } from './showcase3d-select';
 import { resolveShow, resolveTheme } from './showcase3d-theme';
 import type { ResolvedShowcaseShow, ShowcaseTheme } from './showcase3d-theme';
 import {
   BEAM_FRAGMENT, BEAM_VERTEX, GLASS_FRAGMENT, GLASS_VERTEX, bannerTexture, cameraDistance, describeObject, drawBanner, floorTexture,
-  loadProduct, objectSize, plaqueLines, plaqueTexture, ropePoints, sheenTexture, wallTexture,
+  loadProduct, objectSize, plaqueLines, plaqueTexture, resolveInset, ropePoints, sheenTexture, sideFrame, wallTexture,
 } from './showcase3d-parts';
-import type { ShowcaseKind } from './showcase3d-parts';
+import type { ShowcaseInset, ShowcaseKind } from './showcase3d-parts';
 
 /** Lo que se muestra en la vitrina. */
 export interface ShowcaseCard {
@@ -69,6 +70,17 @@ export interface Showcase3DOptions {
   controls?: boolean | ShowcaseControlEdges;
   /** Textos de los controles (accesibilidad y contador); sin ellos, en inglés. */
   labels?: ShowcaseLabels;
+  /**
+   * Píxeles que tu interfaz tapa a los lados del contenedor (un panel de pujas encima de la vitrina, por ejemplo): la escena se encuadra en el
+   * espacio libre y se corre a él, y el fondo sigue llenando todo. Puede ser una función, que se lee en cada cambio de tamaño (para que dependa del
+   * ancho de tu página). La lista de miniaturas en columna ya se descuenta sola.
+   */
+  inset?: ShowcaseInset | (() => ShowcaseInset);
+  /**
+   * Qué se mueve con el puntero. `'scene'` (por defecto): la cámara se desplaza un poco y la carta se inclina. `'card'`: la cámara se queda quieta y solo la carta
+   * se inclina; sirve cuando la vitrina ocupa toda la pantalla y tocar o mover el puntero en otro lado no debe mover la sala.
+   */
+  parallax?: 'scene' | 'card';
   /** Sin movimiento: la escena aparece ya montada y la carta no flota. Def.: lo que diga `prefers-reduced-motion`. */
   reduced?: boolean;
   /** Teléfono / perfil bajo: menos resolución y sin polvo. */
@@ -80,6 +92,12 @@ export interface Showcase3DOptions {
   theme?: ShowcaseTheme;
   /** La entrada terminó y la carta ya se ve (también al cambiarla con `setCard`). */
   onReady?(): void;
+  /**
+   * El visitante tocó el objeto de la vitrina (la carta o el producto, no la sala ni el cristal): `index` es cuál de la lista. Sirve para abrir su
+   * detalle. Arrastrar no cuenta. Con esto el canvas es un botón (`role="button"`, enfocable; Enter o espacio también lo disparan) y el cursor pasa a «mano»
+   * sobre el objeto. Sin esto el canvas sigue siendo una imagen (`role="img"`).
+   */
+  onSelect?(index: number): void;
   /** Se pidió otro objeto (con `goTo`, `next`, `prev` o `setCards`): sirve para actualizar los puntos y el resto de la interfaz. */
   onChange?(index: number): void;
   /** No se pudo cargar una imagen (la carta, el emblema o una imagen del tema). */
@@ -98,6 +116,8 @@ export interface Showcase3D {
   prev(): void;
   /** Cuál objeto de la lista se está mostrando (o se va a mostrar). */
   index(): number;
+  /** Saca el objeto del cristal, lo acerca a la cámara y lo pone derecho (`true`), o lo devuelve a su sitio (`false`). El resto de la escena no se mueve. */
+  inspect(on: boolean): void;
   dispose(): void;
 }
 
@@ -443,7 +463,10 @@ function buildShowcase(
   let visible = true;
   let distance = 10;
   let viewShift = 0;
+  let viewShiftX = 0;
   let hasCard = false;
+  let inspectGoal = 0;
+  let inspectT = 0;
   let shownCard: ShowcaseCard | null = null;
   let started = false;
   const listUi = options.list ? createShowcaseList(mount, options.list, theme, reduced, (i) => api.goTo(i)) : null;
@@ -571,6 +594,9 @@ function buildShowcase(
   };
   canvas.addEventListener('pointermove', aim);
   canvas.addEventListener('pointerleave', onLeave);
+  const select = options.onSelect
+    ? createShowcaseSelect(THREE, canvas, camera, cardGroup, () => hasCard && cardGroup.visible && !disposed, () => options.onSelect?.(currentIndex))
+    : null;
 
   const resize = (): void => {
     const width = mount.clientWidth || window.innerWidth;
@@ -579,14 +605,20 @@ function buildShowcase(
     renderer.setSize(width, height, false);
     listUi?.setWidth(width);
     // Lo que ocupan las barras y la lista en fila (px) se reserva: la escena se encuadra en el espacio que queda y no se tapa con ellas.
-    const listBottom = options.list && list.length > 1 && width < COMPACT_BELOW ? LIST_ROW_PX : 0;
+    const listShown = Boolean(options.list) && list.length > 1;
+    const compact = width < COMPACT_BELOW;
+    const listBottom = listShown && compact ? LIST_ROW_PX : 0;
     controls.setLift(listBottom > 0 ? LIST_ROW_PX - 8 : 0);
     const bars = controls.reserved(list.length);
     const reserveTop = bars.top;
     const reserveBottom = listBottom + bars.bottom;
-    const free = Math.max(height * 0.4, height - reserveTop - reserveBottom);
+    const free = Math.max(height * MIN_FREE, height - reserveTop - reserveBottom);
     camera.aspect = width / height;
-    distance = cameraDistance(camera.aspect, CAM_FOV, (VIEW_H * height) / free);
+    const inset = resolveInset(typeof options.inset === 'function' ? options.inset() : options.inset);
+    const listSide = listShown && !compact ? LIST_COL_PX : 0;
+    const side = sideFrame(width, inset.left + (options.list === 'left' ? listSide : 0), inset.right + (options.list === 'right' ? listSide : 0));
+    distance = cameraDistance(camera.aspect, CAM_FOV, (VIEW_H * height) / free, (VIEW_W * width) / side.free);
+    viewShiftX = (-side.offset * (2 * distance * Math.tan((CAM_FOV * Math.PI) / 360))) / height;
     // El centro del espacio libre no es el de la pantalla si arriba y abajo se reserva distinto: la escena se corre para quedar en él.
     viewShift = (((reserveTop - reserveBottom) / 2) * (2 * distance * Math.tan((CAM_FOV * Math.PI) / 360))) / height;
     camera.updateProjectionMatrix();
@@ -632,18 +664,21 @@ function buildShowcase(
     px += (tx - px) * Math.min(1, dt * 5);
     py += (ty - py) * Math.min(1, dt * 5);
     const dolly = reduced ? 0 : INTRO_DOLLY * (1 - easeOut(clamp01(introT / INTRO_DOLLY_S)));
-    camera.position.set(px * PARALLAX_X, CAM_Y - py * PARALLAX_Y + viewShift, distance + dolly);
-    camera.lookAt(0, CAM_LOOK_Y + viewShift, 0);
+    const follow = options.parallax === 'card' ? 0 : 1;
+    camera.position.set(px * PARALLAX_X * follow + viewShiftX, CAM_Y - py * PARALLAX_Y * follow + viewShift, distance + dolly);
+    camera.lookAt(viewShiftX, CAM_LOOK_Y + viewShift, 0);
   };
 
   /** La carta sube del pedestal girando, flota y se inclina hacia el puntero; su resplandor y la luz interior la acompañan. */
   const poseCard = (presence: number, lit: number): void => {
     const bob = Math.sin(time * BOB_SPEED) * BOB_AMP * motion;
     const sway = Math.sin(time * SWAY_SPEED) * SWAY_AMP * motion;
-    cardGroup.position.y = CARD_Y + bob - (1 - presence) * RISE_DEPTH;
-    cardGroup.scale.setScalar(0.9 + 0.1 * presence);
-    cardGroup.rotation.y = -(1 - presence) * Math.PI * 2 * spinTurns + sway + px * TILT_Y;
-    cardGroup.rotation.x = py * TILT_X;
+    const out = easeInOut(clamp01(inspectT));
+    const calm = 1 - out;
+    cardGroup.position.set(0, CARD_Y + bob * calm + INSPECT_LIFT * out - (1 - presence) * RISE_DEPTH, distance * INSPECT_PULL * out);
+    cardGroup.scale.setScalar((0.9 + 0.1 * presence) * (1 + INSPECT_SCALE * out));
+    cardGroup.rotation.y = -(1 - presence) * Math.PI * 2 * spinTurns + (sway + px * TILT_Y) * calm;
+    cardGroup.rotation.x = py * TILT_X * calm;
     inner.intensity = LIGHTS.inner * lit * presence;
     const breathe = 0.85 + 0.15 * Math.sin(time * 1.3) * motion;
     glowMaterial.opacity = 0.5 * presence * breathe * lit;
@@ -686,7 +721,7 @@ function buildShowcase(
 
   /** Con movimiento reducido nada se mueve una vez que el objeto está en su sitio y la cámara llegó al puntero: no hace falta seguir dibujando. */
   const isSettled = (presence: number): boolean =>
-    state === 'rising' && presence >= 1 && !announce && !pending && Math.abs(tx - px) < 0.002 && Math.abs(ty - py) < 0.002;
+    state === 'rising' && presence >= 1 && !announce && !pending && Math.abs(inspectT - inspectGoal) < 0.002 && Math.abs(tx - px) < 0.002 && Math.abs(ty - py) < 0.002;
 
   /** Vuelve a dibujar si el bucle estaba en reposo (puntero, tamaño, imagen nueva). */
   function wake(): void {
@@ -704,6 +739,7 @@ function buildShowcase(
     const lit = easeOut(clamp01(introT / INTRO_LIGHT_S));
     stepLights(lit);
     const presence = stepRise(dt);
+    inspectT += (inspectGoal - inspectT) * Math.min(1, dt * INSPECT_RATE);
     stepCamera(dt);
     poseCard(presence, lit);
     stepShine();
@@ -792,6 +828,10 @@ function buildShowcase(
     index() {
       return currentIndex;
     },
+    inspect(on) {
+      inspectGoal = on ? 1 : 0;
+      wake();
+    },
     dispose() {
       disposed = true;
       stop();
@@ -802,6 +842,7 @@ function buildShowcase(
       document.removeEventListener('visibilitychange', onVisibility);
       canvas.removeEventListener('pointermove', aim);
       canvas.removeEventListener('pointerleave', onLeave);
+      select?.dispose();
       disposePlaque();
       pending?.texture.dispose();
       artMaterial.map?.dispose();
