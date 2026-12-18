@@ -41,7 +41,7 @@ showcase?.dispose();   // al salir de la pantalla
 ```
 
 - `three` lo pasas tú (versión 0.160 o más nueva). La librería no lo trae, igual que el carrusel.
-- Devuelve **`null` si no hay WebGL**. Revisa el resultado y muestra tu respaldo (por ejemplo una imagen).
+- Devuelve **`null` si no hay WebGL** o si algo falla al armar la escena (en ese caso, antes de devolver `null`, libera el contexto, deja el contenedor como estaba y avisa por `onError`). Revisa el resultado y muestra tu respaldo (por ejemplo una imagen).
 - El contenedor (`mount`) necesita tamaño. El canvas lo llena y sigue su tamaño solo.
 - Con el build de `<script>` el nombre es `AmoxtliOpener.createShowcase3D`.
 
@@ -82,7 +82,7 @@ lote?.setCards(otraSubasta, 0);   // cambia toda la lista
 | `index()` | Cuál objeto está pedido. Cambia en cuanto lo pides, aunque su imagen aún esté cargando. |
 | `dispose()` | Libera todo y quita el canvas y la interfaz. Llámalo al salir. |
 
-`onChange(i)` se dispara con cada `goTo`, `next`, `prev`, `setCard` y `setCards`, venga de tu código, de la lista o de las barras. Úsalo para mantener tu propia interfaz sincronizada. Si piden un objeto mientras otro aún carga, gana el último y el anterior se descarta.
+`onChange(i)` se dispara con cada `goTo`, `next`, `prev`, `setCard` y `setCards`, venga de tu código, de la lista o de las barras. Úsalo para mantener tu propia interfaz sincronizada. Si piden un objeto mientras otro aún carga, gana el último y el anterior se descarta. Si la imagen del objeto pedido no carga, se avisa por `onError` y el índice, la lista y las barras **vuelven al objeto que sí se ve**, con un `onChange` con ese índice.
 
 ## Objetos: cartas y productos
 
@@ -195,16 +195,14 @@ Copia `emblem.svg` junto con los demás SVG a `public/images/opener/`. Ver [Pers
 ## Rendimiento
 
 - `low: true` baja la resolución y quita el polvo. Úsalo en teléfonos o equipos modestos.
-- Se pausa sola cuando no se ve (pestaña oculta o contenedor fuera de pantalla).
+- Se pausa sola cuando no se ve (pestaña oculta o contenedor fuera de pantalla). Con `reduced` también se queda en reposo cuando todo está quieto (sin dibujar) y retoma con el puntero, un cambio de tamaño o un objeto nuevo.
 - Las imágenes se cargan a 768 px de lado largo; mejor entregar archivos ya de ese tamaño.
 - La lista carga las miniaturas solo cuando se acercan. Para listas largas pasa `thumb`.
 - Crea **una** vitrina por pantalla y llama a `dispose()` al salir: cada una tiene su propio contexto WebGL.
 
 ## Limitaciones conocidas
 
-- La escena se dibuja a 60 fps aunque esté quieta (por ejemplo con `reduced`); no se pausa por inactividad.
-- Si la imagen de un objeto no carga, `index()` ya apunta a él pero la vitrina sigue mostrando el anterior; solo se avisa por `onError`.
-- Si algo falla a mitad de la creación, el canvas y el renderer no se liberan.
+- Sin `reduced`, la escena se dibuja a 60 fps siempre, porque la carta flota. Con `reduced` deja de dibujar cuando todo está quieto.
 - No hay respaldo propio cuando falta WebGL (devuelve `null`) ni indicador de carga mientras llega la primera imagen.
 - El giro con el puntero solo funciona con mouse; en táctil no hay arrastre para girar.
 - El tema no se cambia en caliente.

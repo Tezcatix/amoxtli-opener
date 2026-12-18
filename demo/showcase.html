@@ -84,6 +84,7 @@
       labels: { previous: 'Anterior', next: 'Siguiente', position: (i, n) => `Objeto ${i} de ${n}` },
       theme: themes[document.getElementById('theme').value],
       index,
+      reduced: new URLSearchParams(location.search).has('reduced') || undefined,
       onChange: (i) => { index = i; label(); },
       onReady: () => console.log('vitrina lista'),
       onError: (error) => console.warn(error.message),

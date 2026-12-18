@@ -75,6 +75,30 @@ describe('createShowcase3D', () => {
     expect(createShowcase3D({ WebGLRenderer: NoWebGL }, mount, { card: { image: 'a.png' } })).toBeNull();
     expect(mount.children).toHaveLength(0);
   });
+
+  it('si algo falla al armar la escena libera el renderer, deja el contenedor limpio y avisa por onError', () => {
+    document.body.innerHTML = '<div id="m"><p id="mio"></p></div>';
+    const mount = document.getElementById('m') as HTMLElement;
+    const calls: string[] = [];
+    class FakeRenderer {
+      domElement = document.createElement('canvas');
+      outputColorSpace = '';
+      setClearColor(): void {}
+      dispose(): void {
+        calls.push('dispose');
+      }
+      forceContextLoss(): void {
+        calls.push('contexto');
+      }
+    }
+    const errors: Error[] = [];
+    // Sin Scene ni demás clases, armar la escena lanza.
+    const result = createShowcase3D({ WebGLRenderer: FakeRenderer, SRGBColorSpace: 'srgb' }, mount, { card: { image: 'a.png' }, onError: (e) => errors.push(e) });
+    expect(result).toBeNull();
+    expect(calls).toEqual(['dispose', 'contexto']);
+    expect(errors).toHaveLength(1);
+    expect(Array.from(mount.children).map((c) => c.id)).toEqual(['mio']);
+  });
 });
 
 describe('tema de la vitrina', () => {

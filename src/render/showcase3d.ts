@@ -24,7 +24,7 @@ import { createShowcaseControls } from './showcase3d-controls';
 import type { ShowcaseControlEdges, ShowcaseLabels } from './showcase3d-controls';
 import { COMPACT_BELOW, createShowcaseList } from './showcase3d-list';
 import { resolveShow, resolveTheme } from './showcase3d-theme';
-import type { ShowcaseTheme } from './showcase3d-theme';
+import type { ResolvedShowcaseShow, ShowcaseTheme } from './showcase3d-theme';
 import {
   BEAM_FRAGMENT, BEAM_VERTEX, GLASS_FRAGMENT, GLASS_VERTEX, bannerTexture, cameraDistance, describeObject, drawBanner, floorTexture,
   loadProduct, objectSize, plaqueLines, plaqueTexture, ropePoints, sheenTexture, wallTexture,
@@ -113,6 +113,31 @@ export function createShowcase3D(THREE: ThreeNamespace, mount: HTMLElement, opti
   } catch {
     return null;
   }
+  // Si algo falla a mitad de la creación no se deja nada: se quita lo que se haya puesto en el contenedor y se suelta el contexto WebGL.
+  const before = new Set<Element>(Array.from(mount.children));
+  try {
+    return buildShowcase(THREE, mount, options, renderer, low, reduced, show);
+  } catch (error) {
+    Array.from(mount.children)
+      .filter((child) => !before.has(child))
+      .forEach((child) => child.remove());
+    renderer.dispose?.();
+    renderer.forceContextLoss?.();
+    options.onError?.(error instanceof Error ? error : new Error(String(error)));
+    return null;
+  }
+}
+
+/** Arma la escena y devuelve la vitrina; el contenedor y el renderer los prepara `createShowcase3D`, que también limpia si esto falla. */
+function buildShowcase(
+  THREE: ThreeNamespace,
+  mount: HTMLElement,
+  options: Showcase3DOptions,
+  renderer: any,
+  low: boolean,
+  reduced: boolean,
+  show: ResolvedShowcaseShow,
+): Showcase3D {
   const canvas: HTMLCanvasElement = renderer.domElement;
   canvas.className = 'ao-showcase__canvas';
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;';
@@ -419,6 +444,8 @@ export function createShowcase3D(THREE: ThreeNamespace, mount: HTMLElement, opti
   let distance = 10;
   let viewShift = 0;
   let hasCard = false;
+  let shownCard: ShowcaseCard | null = null;
+  let started = false;
   const listUi = options.list ? createShowcaseList(mount, options.list, theme, reduced, (i) => api.goTo(i)) : null;
   listUi?.setItems(list, currentIndex);
   const controlEdges: ShowcaseControlEdges = options.controls === true ? { top: true, bottom: true } : options.controls || {};
@@ -479,6 +506,7 @@ export function createShowcase3D(THREE: ThreeNamespace, mount: HTMLElement, opti
           return;
         }
         pending = { card, texture, ratio };
+        wake();
         if (!hasCard) {
           applyPending();
         } else if (state !== 'leaving') {
@@ -486,8 +514,17 @@ export function createShowcase3D(THREE: ThreeNamespace, mount: HTMLElement, opti
         }
       })
       .catch((error) => {
-        if (!disposed && token === loadToken) {
-          fail(error);
+        if (disposed || token !== loadToken) {
+          return;
+        }
+        fail(error);
+        // Lo que se pidió no se pudo mostrar: el índice, la lista y las barras vuelven al objeto que sí se ve.
+        const back = shownCard ? list.indexOf(shownCard) : -1;
+        if (back >= 0 && back !== currentIndex) {
+          currentIndex = back;
+          listUi?.setIndex(back);
+          syncControls();
+          options.onChange?.(back);
         }
       });
   };
@@ -498,6 +535,7 @@ export function createShowcase3D(THREE: ThreeNamespace, mount: HTMLElement, opti
     }
     const { card, texture, ratio } = pending;
     pending = null;
+    shownCard = card;
     showTexture(texture);
     layoutObject(card.kind ?? 'card', ratio);
     setPlaque(card.plaque);
@@ -524,10 +562,12 @@ export function createShowcase3D(THREE: ThreeNamespace, mount: HTMLElement, opti
       tx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       ty = ((event.clientY - rect.top) / rect.height) * 2 - 1;
     }
+    wake();
   };
   const onLeave = (): void => {
     tx = 0;
     ty = 0;
+    wake();
   };
   canvas.addEventListener('pointermove', aim);
   canvas.addEventListener('pointerleave', onLeave);
@@ -550,6 +590,7 @@ export function createShowcase3D(THREE: ThreeNamespace, mount: HTMLElement, opti
     // El centro del espacio libre no es el de la pantalla si arriba y abajo se reserva distinto: la escena se corre para quedar en él.
     viewShift = (((reserveTop - reserveBottom) / 2) * (2 * distance * Math.tan((CAM_FOV * Math.PI) / 360))) / height;
     camera.updateProjectionMatrix();
+    wake();
   };
   const sizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
   sizeObserver?.observe(mount);
@@ -643,6 +684,17 @@ export function createShowcase3D(THREE: ThreeNamespace, mount: HTMLElement, opti
     dust.material.opacity = 0.55 * lit;
   };
 
+  /** Con movimiento reducido nada se mueve una vez que el objeto está en su sitio y la cámara llegó al puntero: no hace falta seguir dibujando. */
+  const isSettled = (presence: number): boolean =>
+    state === 'rising' && presence >= 1 && !announce && !pending && Math.abs(tx - px) < 0.002 && Math.abs(ty - py) < 0.002;
+
+  /** Vuelve a dibujar si el bucle estaba en reposo (puntero, tamaño, imagen nueva). */
+  function wake(): void {
+    if (started) {
+      play();
+    }
+  }
+
   const frame = (now: number): void => {
     raf = requestAnimationFrame(frame);
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
@@ -657,6 +709,9 @@ export function createShowcase3D(THREE: ThreeNamespace, mount: HTMLElement, opti
     stepShine();
     stepDust(dt, lit);
     renderer.render(scene, camera);
+    if (reduced && isSettled(presence)) {
+      stop();
+    }
   };
 
   const play = (): void => {
@@ -691,6 +746,7 @@ export function createShowcase3D(THREE: ThreeNamespace, mount: HTMLElement, opti
         })
       : null;
   viewObserver?.observe(mount);
+  started = true;
   play();
 
   const api: Showcase3D = {

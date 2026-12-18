@@ -293,7 +293,7 @@ lote?.next(); lote?.prev(); lote?.goTo(2);
 | `card.accent` | Color del resplandor detrás de la carta (p. ej. el de `extractPalette`). |
 | `reduced` | Sin movimiento. Por defecto sigue `prefers-reduced-motion`. |
 | `low` | Menos resolución y sin polvo. |
-| `onReady` / `onError` | La carta ya se ve (también tras `setCard`) / no se pudo cargar una imagen. |
+| `onReady` / `onError` | La carta ya se ve (también tras `setCard`) / no se pudo cargar una imagen (el índice vuelve al objeto que sí se ve y se llama a `onChange`) o falló armar la escena (devuelve `null`). |
 
 ### Tema (`theme`)
 
